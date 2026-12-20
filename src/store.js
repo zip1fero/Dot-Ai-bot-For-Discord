@@ -1,0 +1,112 @@
+// Απλή αποθήκευση σε JSON αρχεία στον φάκελο data/
+const fs = require('fs');
+const path = require('path');
+
+const DIR = path.join(__dirname, '..', 'data');
+fs.mkdirSync(DIR, { recursive: true });
+
+const DEFAULT_CONFIG = {
+  enabled: true,
+  model: 'gemini-3.5-flash-lite',
+  language: 'Ελληνικά',
+  personality:
+    'Είσαι ένας φιλικός και χαλαρός βοηθός σε ένα gaming Discord server. ' +
+    'Ξέρεις πολλά για FPS games (Valorant, CS2, Apex Legends, Overwatch 2, Call of Duty, Fortnite, Rainbow Six Siege κ.ά.) ' +
+    'και για League of Legends: χαρακτήρες/agents/champions, ικανότητες, builds, runes, loadouts, meta και tips. ' +
+    'Απαντάς και σε γενικές ερωτήσεις. Δίνεις σύντομες, ξεκάθαρες απαντήσεις.',
+  webSearch: true,
+  historyLength: 10,
+  dailyLimit: 300,
+  allowedChannels: [], // κενό = όλα τα κανάλια
+  blockedUsers: [],
+  commands: { ask: true, character: true, build: true, xp: true, reset: true, help: true },
+  xpTracking: true,
+  mee6Lookup: true,
+  // ---- Moderation ----
+  aiModeration: true, // οι moderators μπορούν να δίνουν εντολές με tag ("κάνε kick τον @Χ")
+  confirmDangerous: true, // κουμπί επιβεβαίωσης πριν από kick/ban
+  modLogChannel: '', // κανάλι όπου γράφονται όλες οι ενέργειες moderation
+  automod: {
+    enabled: true,
+    badWords: [],
+    blockInvites: true, // invites άλλων Discord servers
+    blockLinks: false, // όλα τα links
+    spamCount: 6, // πάνω από τόσα μηνύματα...
+    spamSeconds: 5, // ...σε τόσα δευτερόλεπτα = spam
+    maxMentions: 5,
+    warnThreshold: 3, // στις τόσες προειδοποιήσεις -> αυτόματο timeout (0 = ποτέ)
+    timeoutMinutes: 10,
+    exemptRoles: [],
+  },
+};
+
+function file(name) {
+  return path.join(DIR, name + '.json');
+}
+
+function read(name, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file(name), 'utf8'));
+  } catch {
+    return structuredClone(fallback);
+  }
+}
+
+function write(name, value) {
+  const tmp = file(name) + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+  fs.renameSync(tmp, file(name));
+}
+
+const savedConfig = read('config', {});
+
+const store = {
+  config: {
+    ...DEFAULT_CONFIG,
+    ...savedConfig,
+    commands: { ...DEFAULT_CONFIG.commands, ...savedConfig.commands },
+    automod: { ...DEFAULT_CONFIG.automod, ...savedConfig.automod },
+  },
+  warnings: read('warnings', {}), // { guildId: { userId: [{ id, reason, mod, time }] } }
+  saveWarnings() {
+    write('warnings', this.warnings);
+  },
+  notes: read('notes', []), // [{ id, game, name, text }]
+  logs: read('logs', []), // [{ time, user, userId, guild, source, question, answer, tokens }]
+  stats: read('stats', { day: '', todayCount: 0, totalRequests: 0, totalTokens: 0 }),
+  xp: read('xp', {}), // { guildId: { userId: { level, xp, bot, updated } } }
+
+  saveConfig(patch) {
+    this.config = { ...this.config, ...patch };
+    write('config', this.config);
+    return this.config;
+  },
+  saveNotes() {
+    write('notes', this.notes);
+  },
+  addLog(entry) {
+    this.logs.unshift({ time: new Date().toISOString(), ...entry });
+    this.logs = this.logs.slice(0, 500);
+    write('logs', this.logs);
+  },
+  // Επιστρέφει false αν ξεπεράστηκε το ημερήσιο όριο
+  countRequest(tokens = 0) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.stats.day !== today) Object.assign(this.stats, { day: today, todayCount: 0 });
+    this.stats.todayCount++;
+    this.stats.totalRequests++;
+    this.stats.totalTokens += tokens;
+    write('stats', this.stats);
+  },
+  limitReached() {
+    const today = new Date().toISOString().slice(0, 10);
+    return this.stats.day === today && this.stats.todayCount >= this.config.dailyLimit;
+  },
+  setXp(guildId, userId, data) {
+    this.xp[guildId] ??= {};
+    this.xp[guildId][userId] = { ...this.xp[guildId][userId], ...data, updated: new Date().toISOString() };
+    write('xp', this.xp);
+  },
+};
+
+module.exports = store;
