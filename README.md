@@ -1,9 +1,31 @@
-# Discord AI Bot (Gemini) + Admin Panel
+<div align="center">
+
+# 🤖 Discord AI Bot (Gemini) + Admin Panel
+
+**A free, self-hosted AI assistant and moderator for gaming Discord servers**
+
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A521.7-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2?logo=discord&logoColor=white)](https://discord.js.org)
+[![Google Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini&logoColor=white)](https://aistudio.google.com)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/zip1fero/discord-ai-bot?style=social)](https://github.com/zip1fero/discord-ai-bot/stargazers)
+
+[Features](#features) · [Setup](#setup) · [Commands](#using-the-bot-in-discord) · [Moderation](#moderation) · [Admin panel](#admin-panel)
+
+</div>
 
 An AI assistant for gaming Discord servers, powered by **Google Gemini**. Mention it and it answers questions about characters, builds, loadouts and meta. It can also read members' XP and levels from other leveling bots, and it ships with a full **moderation suite**, including moderation by **natural language** ("`@Bot kick @Nick for spamming`"). Everything is configured from a local **web admin panel** that only the bot owner can log into with Discord.
 
 > The bot replies in Greek by default. You can change the language and personality from the admin panel.
 
+### Why this bot?
+
+- 💸 **Free to run.** It works on the free Gemini API tier and runs on your own PC, with no hosting costs.
+- 🗣️ **Moderate by talking.** Type "mute @Nick for half an hour" instead of remembering command syntax.
+- 🎮 **Built for gamers.** It knows agents, champions, builds and the current meta, with live Google Search.
+- 🔒 **Yours only.** No third-party dashboard: your data stays in local JSON files.
+
+> ⭐ **If you find this project useful, please give it a star!** It helps other server owners find it.
 ---
 
 ## Table of contents
@@ -382,3 +404,21 @@ discord-ai-bot/
 - Panel sessions use a random secret that is generated at every start, so you have to log in again after a restart.
 - The OAuth `state` parameter is checked to protect the login against CSRF.
 - Keep `.env` and the `data/` folder private. `data/` contains question logs and warning history.
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome. If you find a bug or have an idea for a feature, [open an issue](https://github.com/zip1fero/discord-ai-bot/issues).
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+<div align="center">
+
+**⭐ Star this repo if it helped your server!**
+
+[![Star History Chart](https://api.star-history.com/svg?repos=zip1fero/discord-ai-bot&type=Date)](https://star-history.com/#zip1fero/discord-ai-bot&Date)
+
+</div>
