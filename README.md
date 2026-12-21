@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🤖 Discord AI Bot (Gemini) + Admin Panel
+# 🤖 Dot Discord AI Bot + Admin Panel
 
 **A free, self-hosted AI assistant and moderator for gaming Discord servers**
 
