@@ -41,6 +41,7 @@ An AI assistant for gaming Discord servers, powered by **Google Gemini**. Mentio
 - [XP from other leveling bots](#xp-from-other-leveling-bots)
 - [Moderation](#moderation)
 - [Natural-language moderation](#natural-language-moderation)
+- [LFG: squad finder for temp voice](#lfg-squad-finder-for-temp-voice)
 - [Admin panel](#admin-panel)
 - [Configuration reference](#configuration-reference)
 - [How it works](#how-it-works)
@@ -75,6 +76,11 @@ An AI assistant for gaming Discord servers, powered by **Google Gemini**. Mentio
 - **Mod log channel** that records every moderation action as an embed.
 - **Natural-language moderation** through Gemini function calling, with strict permission checks and a confirmation button before kicks and bans.
 
+**LFG / squad finder**
+- When someone joins a temp voice channel, the bot posts a "looking for squad" card with the game they're playing.
+- The card updates live as players join and leave, shows "4/4 · Squad full!" when it fills, and "Squad closed" when everyone leaves.
+- Optional role ping, and a "Join voice" button that opens the channel.
+
 **Admin panel** (`http://localhost:3000`)
 - Discord OAuth2 login. Only the owner of the bot's application can get in.
 - Dashboard with usage statistics, settings, channel and user restrictions, command toggles, moderation and automod settings, warning management, character notes, XP data and a log of recent questions.
@@ -97,6 +103,7 @@ An AI assistant for gaming Discord servers, powered by **Google Gemini**. Mentio
 1. Go to <https://discord.com/developers/applications> and click **New Application**.
 2. Open **Bot**, click **Reset Token** and copy the token.
    On the same page, turn on **Message Content Intent** and click **Save**.
+   Optional: also turn on **Presence Intent** so the LFG cards can show which game each player is playing. Without it, the bot still works and the cards just leave out the game.
 3. Open **OAuth2** and copy the **Client ID** and **Client Secret**.
    Under **Redirects**, add exactly `http://localhost:3000/callback` and click **Save**.
    If you change `PANEL_PORT`, change the port in this URL as well.
@@ -108,6 +115,7 @@ An AI assistant for gaming Discord servers, powered by **Google Gemini**. Mentio
    | Basic | View Channels, Send Messages, Read Message History, Embed Links |
    | Moderation | Moderate Members, Kick Members, Ban Members, Manage Messages, Manage Channels |
    | Natural-language moderation | Mute Members, Deafen Members, Move Members, Manage Roles, Manage Nicknames |
+| LFG cards | View Channels and Connect on the temp voice category, Send Messages and Embed Links in the LFG channel, Mention Everyone if the ping role isn't mentionable |
 
    Open the generated link and add the bot to your server.
 
@@ -287,6 +295,38 @@ You can turn the whole feature off in the panel (**🛡️ Moderation → Comman
 
 ---
 
+## LFG: squad finder for temp voice
+
+Works with any temp voice bot (TempVoice, VoiceMaster and others) or with your own voice channels.
+
+**How it works**
+
+1. A member joins a voice channel in one of the categories you picked (the "Join to create" channel is ignored).
+2. The bot posts a card in your LFG channel, saying the member is looking for a squad, with the game from their Discord "Playing" status. It pings your LFG role if you set one.
+3. While players join and leave, the bot edits the **same card**. It never posts a new one each time.
+4. When everyone leaves, the card stays in the channel marked **"Squad closed"**.
+
+**Card states**
+
+| State | When | Look |
+|---|---|---|
+| 🎮 Looking for squad | Open slots | Green, "Join voice" button |
+| 🔥 One slot left | One slot remaining | Orange |
+| 🔒 4/4 · Squad full! | Squad is full | Red, button disabled |
+| 💤 Squad closed | Channel is empty | Grey, no player list |
+
+Each card shows the host, the voice channel, a slot bar like `▰▰▰▱ 3/4`, the players inside, and the game art (or the host's avatar).
+
+**Squad size:** if the voice channel has a user limit, that's the squad size. If it doesn't, the bot uses the size you set in the panel (default **4**).
+
+**Setup:** in the panel, open **🔊 LFG / Squad**, turn it on, pick the channel for the cards, the category where your temp voice bot creates channels, the "Join to create" channel to ignore, and optionally a role to ping. Then click **Save**.
+
+> The game name and art come from Discord's Presence Intent (see [Setup](#1-create-the-discord-application)). Restart the bot after you turn it on. When a player has no game status, the card just says they're looking for a squad.
+
+The cards are saved in `data/lfg.json`, so after a restart the bot keeps updating the ones that were still open.
+
+---
+
 ## Admin panel
 
 Open <http://localhost:3000> (or `/panel` in Discord) and log in with Discord. Only the bot owner gets in. Anyone else sees an *access denied* page.
@@ -297,6 +337,7 @@ Open <http://localhost:3000> (or `/panel` in Discord) and log in with Discord. O
 | ⚙️ **Settings** | Turn the AI on or off, pick the Gemini model (loaded from your API key), set the reply language, personality (system prompt), Google Search, memory length and daily limit |
 | 💬 **Channels & users** | Limit the bot to certain channels (empty means all), and block users |
 | ⌨️ **Commands** | Turn individual slash commands on or off |
+| 🔊 **LFG / Squad** | Turn the squad finder on or off, choose the card channel, temp voice categories, ignored channels, ping role and default squad size |
 | 🛡️ **Moderation** | Natural-language moderation, kick and ban confirmation, mod log channel, all automod rules, and a list of warnings you can delete one by one |
 | 🎮 **Character notes** | Notes like *game / name / text* that the bot uses first when a question mentions that name or game |
 | ⭐ **XP** | MEE6 lookup and level-up tracking switches, and the levels the bot has recorded |
@@ -328,6 +369,13 @@ The settings live in `data/config.json`, which the panel manages. Defaults:
 | `confirmDangerous` | `true` | Ask for confirmation before kick or ban |
 | `modLogChannel` | `""` | Channel ID for the mod log |
 | `automod.*` | see [Automod](#automod) | Automod rules, warning threshold and timeout length |
+| `lfg.enabled` | `false` | Squad finder on or off |
+| `lfg.postChannel` | `""` | Channel ID where the cards are posted |
+| `lfg.categories` | `[]` | Category IDs whose voice channels are watched |
+| `lfg.voiceChannels` | `[]` | Extra voice channel IDs to watch |
+| `lfg.excludedChannels` | `[]` | Voice channel IDs to ignore (e.g. "Join to create") |
+| `lfg.pingRole` | `""` | Role ID pinged on each new card |
+| `lfg.squadSize` | `4` | Squad size when the voice channel has no user limit |
 
 When the main model fails, the bot tries these in order: `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.5-flash-lite`.
 
@@ -369,6 +417,7 @@ discord-ai-bot/
 │   ├── ai-moderation.js  # Natural-language moderation (tools, permission checks, confirmation)
 │   ├── moderation.js     # Moderation slash commands, warnings, automod, mod log
 │   ├── xp.js             # MEE6 leaderboard + level-up message tracking
+│   ├── lfg.js            # Temp voice squad finder cards (post, live update, close)
 │   ├── store.js          # JSON storage, default config, stats, daily limit
 │   ├── panel.js          # Express admin panel + Discord OAuth2 + REST API
 │   └── public/
@@ -394,6 +443,8 @@ discord-ai-bot/
 | Panel login: `invalid redirect_uri` | Add `http://localhost:<PANEL_PORT>/callback` under OAuth2 → Redirects |
 | Panel shows *access denied* | Log in with the account that owns the application, or set `OWNER_ID` |
 | MEE6 XP not found | Make the MEE6 leaderboard public |
+| LFG cards don't show the game | Turn on **Presence Intent** in the Developer Portal and restart the bot. The player also needs their game activity visible in Discord |
+| No LFG card when someone joins | Check that LFG is on, a card channel is selected, the voice channel is in a selected category and not ignored, and the bot can see the voice channel |
 | Answers ignore the latest patch | The search quota may have run out. The bot answers without search for an hour, then tries search again |
 
 ---

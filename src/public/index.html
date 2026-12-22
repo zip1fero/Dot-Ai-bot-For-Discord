@@ -55,6 +55,7 @@
   <button data-tab="channels">💬 Κανάλια & χρήστες</button>
   <button data-tab="commands">⌨️ Commands</button>
   <button data-tab="moderation">🛡️ Moderation</button>
+  <button data-tab="lfg">🔊 LFG / Squad</button>
   <button data-tab="notes">🎮 Σημειώσεις χαρακτήρων</button>
   <button data-tab="xp">⭐ XP</button>
   <button data-tab="logs">📜 Ιστορικό</button>
@@ -147,6 +148,33 @@
       <h3>Προειδοποιήσεις</h3>
       <table><thead><tr><th>Server</th><th>Χρήστης</th><th>Προειδοποιήσεις</th><th></th></tr></thead><tbody id="warnRows"></tbody></table>
     </div>
+  </section>
+
+  <section id="lfg">
+    <div class="card">
+      <h3>Ψάχνει squad (temp voice)</h3>
+      <p class="muted">Όταν κάποιος μπαίνει σε temp voice, το bot στέλνει κάρτα "ψάχνει squad" με το παιχνίδι που παίζει,
+        και την ενημερώνει αυτόματα όσο μπαίνουν και βγαίνουν άτομα. Όταν γεμίσει γράφει π.χ. <b>4/4 · Γέμισε το squad!</b>,
+        κι όταν αδειάσει το κανάλι η κάρτα μένει με την ένδειξη "Το squad έκλεισε".</p>
+      <label class="toggle"><input type="checkbox" id="lfgEnabled"> Ενεργό</label>
+      <div class="row">
+        <div><label>Κανάλι όπου στέλνονται οι κάρτες</label><select id="lfgPostChannel"></select></div>
+        <div><label>Ρόλος για ping σε κάθε νέα κάρτα</label><select id="lfgPingRole"></select></div>
+      </div>
+      <div class="row">
+        <div><label>Θέσεις squad (όταν το voice δεν έχει όριο ατόμων)</label><input type="number" id="lfgSquadSize" min="2" max="99"></div>
+        <div></div>
+      </div>
+      <label>Κατηγορίες όπου το temp voice bot φτιάχνει τα κανάλια</label>
+      <div class="chans" id="lfgCategories"></div>
+      <label>Ή/και συγκεκριμένα voice κανάλια</label>
+      <div class="chans" id="lfgVoices"></div>
+      <label>Κανάλια που αγνοούνται (π.χ. το "Join to create")</label>
+      <div class="chans" id="lfgExcluded"></div>
+      <p class="muted">Για να φαίνεται το παιχνίδι, ενεργοποίησε το <b>Presence Intent</b> στο Discord Developer Portal → Bot και κάνε restart το bot.
+        Το bot χρειάζεται <b>Send Messages</b> και <b>Embed Links</b> στο κανάλι των καρτών, και <b>View Channel</b> στα voice.</p>
+    </div>
+    <button class="btn" onclick="saveLfg()">Αποθήκευση</button>
   </section>
 
   <section id="notes">
@@ -263,6 +291,34 @@ function saveModeration() {
     },
   });
 }
+function loadLfg() {
+  const l = config.lfg;
+  $('lfgEnabled').checked = l.enabled; $('lfgSquadSize').value = l.squadSize;
+  const opts = (list, sel, prefix = '') => list.map((x) => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${prefix}${esc(x.name)}</option>`).join('');
+  $('lfgPostChannel').innerHTML = '<option value="">— Διάλεξε κανάλι —</option>' + guilds.map((g) =>
+    `<optgroup label="${esc(g.name)}">${opts(g.channels, l.postChannel, '#')}</optgroup>`).join('');
+  $('lfgPingRole').innerHTML = '<option value="">— Χωρίς ping —</option>' + guilds.map((g) =>
+    `<optgroup label="${esc(g.name)}">${opts(g.roles, l.pingRole, '@')}</optgroup>`).join('');
+  const boxes = (cls, list, checked, label) => list.map((x) =>
+    `<label class="toggle"><input type="checkbox" class="${cls}" value="${x.id}" ${checked.includes(x.id) ? 'checked' : ''}> ${label(x)}</label>`).join('');
+  const none = '<span class="muted">Κανένα.</span>';
+  $('lfgCategories').innerHTML = guilds.map((g) => boxes('lfgCat', g.categories || [], l.categories, (c) => '📁 ' + esc(c.name))).join('') || none;
+  const voiceLabel = (v) => '🔊 ' + esc(v.name) + (v.parent ? ` <span class="muted">(${esc(v.parent)})</span>` : '');
+  $('lfgVoices').innerHTML = guilds.map((g) => boxes('lfgVoice', g.voiceChannels || [], l.voiceChannels, voiceLabel)).join('') || none;
+  $('lfgExcluded').innerHTML = guilds.map((g) => boxes('lfgEx', g.voiceChannels || [], l.excludedChannels, voiceLabel)).join('') || none;
+}
+function saveLfg() {
+  const checked = (cls) => [...document.querySelectorAll(`.${cls}:checked`)].map((c) => c.value);
+  const lfg = {
+    enabled: $('lfgEnabled').checked, postChannel: $('lfgPostChannel').value, pingRole: $('lfgPingRole').value,
+    squadSize: Math.min(Math.max(Number($('lfgSquadSize').value) || 4, 2), 99),
+    categories: checked('lfgCat'), voiceChannels: checked('lfgVoice'), excludedChannels: checked('lfgEx'),
+  };
+  if (lfg.enabled && !lfg.postChannel) return toast('Διάλεξε κανάλι για τις κάρτες', true);
+  if (lfg.enabled && !lfg.categories.length && !lfg.voiceChannels.length) return toast('Διάλεξε κατηγορία ή voice κανάλι', true);
+  save({ lfg });
+}
+
 async function loadWarnings() {
   const rows = await api('/api/warnings');
   $('warnRows').innerHTML = rows.map((r) => `<tr><td>${esc(r.guild)}</td><td><b>${esc(r.user)}</b></td>
@@ -337,7 +393,7 @@ async function loadLogs() {
   $('me').textContent = '👑 ' + me.username;
   config = await api('/api/config');
   loadStats(); loadGeneral(); loadCommands();
-  await loadChannels(); loadModeration();
+  await loadChannels(); loadModeration(); loadLfg();
 })();
 </script>
 </body>

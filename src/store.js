@@ -38,6 +38,16 @@ const DEFAULT_CONFIG = {
     timeoutMinutes: 10,
     exemptRoles: [],
   },
+  // ---- LFG (temp voice -> κάρτα "ψάχνει squad") ----
+  lfg: {
+    enabled: false,
+    postChannel: '', // κανάλι όπου στέλνονται οι κάρτες
+    categories: [], // κατηγορίες όπου το temp voice bot φτιάχνει κανάλια
+    voiceChannels: [], // επιπλέον συγκεκριμένα voice κανάλια
+    excludedChannels: [], // π.χ. το "Join to create" κανάλι
+    pingRole: '', // ρόλος που γίνεται ping σε κάθε νέα κάρτα (κενό = κανένας)
+    squadSize: 4, // θέσεις όταν το voice δεν έχει όριο ατόμων
+  },
 };
 
 function file(name) {
@@ -66,6 +76,7 @@ const store = {
     ...savedConfig,
     commands: { ...DEFAULT_CONFIG.commands, ...savedConfig.commands },
     automod: { ...DEFAULT_CONFIG.automod, ...savedConfig.automod },
+    lfg: { ...DEFAULT_CONFIG.lfg, ...savedConfig.lfg },
   },
   warnings: read('warnings', {}), // { guildId: { userId: [{ id, reason, mod, time }] } }
   saveWarnings() {
@@ -75,6 +86,10 @@ const store = {
   logs: read('logs', []), // [{ time, user, userId, guild, source, question, answer, tokens }]
   stats: read('stats', { day: '', todayCount: 0, totalRequests: 0, totalTokens: 0 }),
   xp: read('xp', {}), // { guildId: { userId: { level, xp, bot, updated } } }
+  lfg: read('lfg', {}), // { voiceChannelId: { messageId, postChannel, guildId, hostId, host, game, size, created } }
+  saveLfg() {
+    write('lfg', this.lfg);
+  },
 
   saveConfig(patch) {
     this.config = { ...this.config, ...patch };

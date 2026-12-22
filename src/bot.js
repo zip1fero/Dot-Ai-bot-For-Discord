@@ -11,6 +11,7 @@ const ai = require('./ai');
 const xp = require('./xp');
 const mod = require('./moderation');
 const aiMod = require('./ai-moderation');
+const lfg = require('./lfg');
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates],
@@ -126,9 +127,14 @@ client.once('clientReady', async () => {
   console.log(`👑 Owner ID: ${client.ownerId}`);
   for (const guild of client.guilds.cache.values()) await registerCommands(guild);
   console.log(`📋 Commands καταχωρήθηκαν σε ${client.guilds.cache.size} server(s)`);
+  lfg.resume(client);
 });
 
 client.on('guildCreate', registerCommands);
+
+// ---------- LFG: temp voice -> κάρτα "ψάχνει squad" ----------
+client.on('voiceStateUpdate', (oldState, newState) => lfg.onVoiceState(client, oldState, newState));
+client.on('channelDelete', (channel) => lfg.onChannelDelete(client, channel));
 
 client.on('messageCreate', async (message) => {
   if (message.author.id === client.user.id) return;

@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const path = require('path');
 const store = require('./store');
 const ai = require('./ai');
+const { ChannelType } = require('discord.js');
 
 function startPanel(client) {
   const app = express();
@@ -89,7 +90,7 @@ function startPanel(client) {
     const allowedKeys = [
       'enabled', 'model', 'language', 'personality', 'webSearch', 'historyLength',
       'dailyLimit', 'allowedChannels', 'blockedUsers', 'commands', 'xpTracking', 'mee6Lookup',
-      'modLogChannel', 'automod', 'aiModeration', 'confirmDangerous',
+      'modLogChannel', 'automod', 'aiModeration', 'confirmDangerous', 'lfg',
     ];
     const patch = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowedKeys.includes(k)));
     res.json(store.saveConfig(patch));
@@ -112,6 +113,14 @@ function startPanel(client) {
           .filter((c) => c.isTextBased() && !c.isThread() && !c.isVoiceBased())
           .sort((a, b) => a.rawPosition - b.rawPosition)
           .map((c) => ({ id: c.id, name: c.name })),
+        categories: g.channels.cache
+          .filter((c) => c.type === ChannelType.GuildCategory)
+          .sort((a, b) => a.rawPosition - b.rawPosition)
+          .map((c) => ({ id: c.id, name: c.name })),
+        voiceChannels: g.channels.cache
+          .filter((c) => c.type === ChannelType.GuildVoice)
+          .sort((a, b) => a.rawPosition - b.rawPosition)
+          .map((c) => ({ id: c.id, name: c.name, parent: c.parent?.name || '' })),
         roles: g.roles.cache
           .filter((r) => r.id !== g.id && !r.managed)
           .sort((a, b) => b.position - a.position)
