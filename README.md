@@ -301,29 +301,37 @@ Works with any temp voice bot (TempVoice, VoiceMaster and others) or with your o
 
 **How it works**
 
-1. A member joins a voice channel in one of the categories you picked (the "Join to create" channel is ignored).
-2. The bot posts a card in your LFG channel, saying the member is looking for a squad, with the game from their Discord "Playing" status. It pings your LFG role if you set one.
+1. A member joins a voice channel in one of the categories you picked. The "Join to create" channel can be ignored.
+2. If they stay for a few seconds (you set how many), the bot posts a card in your LFG channel, saying the member is looking for a squad, with the game from their Discord "Playing" status. It pings a role if you set one.
 3. While players join and leave, the bot edits the **same card**. It never posts a new one each time.
-4. When everyone leaves, the card stays in the channel marked **"Squad closed"**.
+4. When everyone leaves, the card stays marked **"Squad closed"**, or is deleted straight away or after a few minutes, depending on your setting.
 
 **Card states**
 
-| State | When | Look |
+| State | When | Default look |
 |---|---|---|
 | 🎮 Looking for squad | Open slots | Green, "Join voice" button |
 | 🔥 One slot left | One slot remaining | Orange |
 | 🔒 4/4 · Squad full! | Squad is full | Red, button disabled |
 | 💤 Squad closed | Channel is empty | Grey, no player list |
 
-Each card shows the host, the voice channel, a slot bar like `▰▰▰▱ 3/4`, the players inside, and the game art (or the host's avatar).
+### Everything you can change in the panel (🔊 LFG / Squad)
 
-**Squad size:** if the voice channel has a user limit, that's the squad size. If it doesn't, the bot uses the size you set in the panel (default **4**).
+| Tab | Settings |
+|---|---|
+| **Basics** | On/off, card channel, default ping role, default squad size, which categories and voice channels are watched, which are ignored |
+| **Look** | Embed colour for each state, which parts are shown (host, voice channel, slot bar, player list, game details, image, button), image source (game art, host avatar or your own image URL) and size (small thumbnail or large banner) |
+| **Texts** | Title, description, button and footer for each state, with variables `{user}` `{game}` `{count}` `{size}` `{free}` `{channel}`. What to show when nobody's game is visible (the voice channel name, your own text or nothing) |
+| **Categories** | Squad size and ping role per category, e.g. Warzone 4 slots and @Warzone, Battlefield 5 slots and @BF6 |
+| **Behaviour** | Delay before a new card (stops spam from people who join and leave straight away), ping cooldown per user, what happens to the card when the channel empties |
 
-**Setup:** in the panel, open **🔊 LFG / Squad**, turn it on, pick the channel for the cards, the category where your temp voice bot creates channels, the "Join to create" channel to ignore, and optionally a role to ping. Then click **Save**.
+On the right there is a **live preview** that looks like Discord and changes as you edit. The **Send test** button posts a sample card to your LFG channel with the saved settings.
 
-> The game name and art come from Discord's Presence Intent (see [Setup](#1-create-the-discord-application)). Restart the bot after you turn it on. When a player has no game status, the card just says they're looking for a squad.
+**Squad size:** if the voice channel has a user limit, that's the squad size. If it doesn't, the bot uses the category's size, or the default (**4**).
 
-The cards are saved in `data/lfg.json`, so after a restart the bot keeps updating the ones that were still open.
+> The game name and art come from Discord's Presence Intent (see [Setup](#1-create-the-discord-application)). Restart the bot after you turn it on.
+
+Open cards are saved in `data/lfg.json`, so after a restart the bot keeps updating them. Cards waiting to be deleted are saved in `data/lfg-cleanup.json`.
 
 ---
 
@@ -333,17 +341,17 @@ Open <http://localhost:3000> (or `/panel` in Discord) and log in with Discord. O
 
 | Tab | What you can do |
 |---|---|
-| 📊 **Overview** | Requests today and in total, tokens used, daily limit, server count and gateway ping |
+| 📊 **Overview** | Requests today and in total, tokens, server count, ping, the squads that are open right now, and quick on/off switches |
 | ⚙️ **Settings** | Turn the AI on or off, pick the Gemini model (loaded from your API key), set the reply language, personality (system prompt), Google Search, memory length and daily limit |
 | 💬 **Channels & users** | Limit the bot to certain channels (empty means all), and block users |
 | ⌨️ **Commands** | Turn individual slash commands on or off |
-| 🔊 **LFG / Squad** | Turn the squad finder on or off, choose the card channel, temp voice categories, ignored channels, ping role and default squad size |
+| 🔊 **LFG / Squad** | All the squad finder settings (see [LFG](#everything-you-can-change-in-the-panel--lfg--squad)), with a live preview and a test button |
 | 🛡️ **Moderation** | Natural-language moderation, kick and ban confirmation, mod log channel, all automod rules, and a list of warnings you can delete one by one |
 | 🎮 **Character notes** | Notes like *game / name / text* that the bot uses first when a question mentions that name or game |
 | ⭐ **XP** | MEE6 lookup and level-up tracking switches, and the levels the bot has recorded |
 | 📜 **History** | The last 200 questions with answers, user, server, source and tokens |
 
-Changes take effect straight away. There is no need to restart the bot.
+When you change something, a bar appears at the bottom with **Save** and **Undo** (or press **Ctrl+S**). Changes take effect straight away, with no need to restart the bot.
 
 ---
 
@@ -376,6 +384,15 @@ The settings live in `data/config.json`, which the panel manages. Defaults:
 | `lfg.excludedChannels` | `[]` | Voice channel IDs to ignore (e.g. "Join to create") |
 | `lfg.pingRole` | `""` | Role ID pinged on each new card |
 | `lfg.squadSize` | `4` | Squad size when the voice channel has no user limit |
+| `lfg.categorySettings` | `{}` | Squad size and ping role per category |
+| `lfg.colors` | green / orange / red / grey | Embed colour per state |
+| `lfg.texts` | see the panel | Title, description, button and footer per state |
+| `lfg.show` | all on | Which parts of the card are shown |
+| `lfg.imageSource` / `imageSize` / `customImage` | `game` / `thumbnail` / `""` | Card image |
+| `lfg.fallbackGame` / `fallbackText` | `channel` / `""` | What `{game}` becomes when no game is visible |
+| `lfg.joinDelay` | `5` | Seconds someone must stay before a card is posted |
+| `lfg.pingCooldown` | `15` | Minutes between role pings from the same user |
+| `lfg.onClose` / `closeDeleteMinutes` | `keep` / `10` | Keep the card, delete it after N minutes, or delete it at once |
 
 When the main model fails, the bot tries these in order: `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.5-flash-lite`.
 

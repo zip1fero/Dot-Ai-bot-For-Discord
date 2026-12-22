@@ -47,6 +47,47 @@ const DEFAULT_CONFIG = {
     excludedChannels: [], // π.χ. το "Join to create" κανάλι
     pingRole: '', // ρόλος που γίνεται ping σε κάθε νέα κάρτα (κενό = κανένας)
     squadSize: 4, // θέσεις όταν το voice δεν έχει όριο ατόμων
+    categorySettings: {}, // { categoryId: { squadSize, pingRole } } — υπερισχύει των γενικών
+    // Εμφάνιση
+    colors: { open: '#22c55e', last: '#f59e0b', full: '#ef4444', closed: '#4b5563' },
+    texts: {
+      open: {
+        title: '🎮 Ψάχνει squad · {game}',
+        description: '**{user}** μπήκε στο voice και ψάχνει συμπαίκτες. Έλα μέσα!',
+        button: 'Μπες στο voice',
+        footer: 'Ενημερώνεται αυτόματα',
+      },
+      last: {
+        title: '🔥 Μία θέση ακόμα · {game}',
+        description: 'Το squad του **{user}** θέλει έναν ακόμα για να γεμίσει!',
+        button: 'Πάρε την τελευταία θέση',
+        footer: 'Ενημερώνεται αυτόματα',
+      },
+      full: {
+        title: '🔒 {count}/{size} · Γέμισε το squad!',
+        description: 'Καλή μάχη στο **{game}**! 🎯',
+        button: 'Γεμάτο',
+        footer: 'Squad γεμάτο',
+      },
+      closed: {
+        title: '💤 Το squad έκλεισε · {game}',
+        description: 'Όλοι αποσυνδέθηκαν από το κανάλι.',
+        button: 'Έκλεισε',
+        footer: 'Έκλεισε',
+      },
+    },
+    show: { host: true, players: true, slots: true, channel: true, details: true, image: true, button: true },
+    imageSource: 'game', // game | avatar | custom
+    imageSize: 'thumbnail', // thumbnail | large
+    customImage: '',
+    fallbackGame: 'channel', // channel | text | none — τι γράφει όταν δεν φαίνεται το παιχνίδι
+    fallbackText: '',
+    // Κατά του spam
+    joinDelay: 5, // δευτερόλεπτα που πρέπει να μείνει κάποιος πριν βγει κάρτα
+    pingCooldown: 15, // λεπτά: ο ίδιος χρήστης κάνει ping τον ρόλο το πολύ μία φορά σε τόσα
+    // Όταν αδειάσει το κανάλι
+    onClose: 'keep', // keep | deleteAfter | delete
+    closeDeleteMinutes: 10,
   },
 };
 
@@ -70,13 +111,28 @@ function write(name, value) {
 
 const savedConfig = read('config', {});
 
+// Συγχωνεύει τις αποθηκευμένες ρυθμίσεις LFG με τις προεπιλογές (και στα εσωτερικά αντικείμενα)
+function mergeLfg(saved = {}) {
+  const d = DEFAULT_CONFIG.lfg;
+  const texts = {};
+  for (const k of Object.keys(d.texts)) texts[k] = { ...d.texts[k], ...saved.texts?.[k] };
+  return {
+    ...d,
+    ...saved,
+    colors: { ...d.colors, ...saved.colors },
+    show: { ...d.show, ...saved.show },
+    categorySettings: { ...saved.categorySettings },
+    texts,
+  };
+}
+
 const store = {
   config: {
     ...DEFAULT_CONFIG,
     ...savedConfig,
     commands: { ...DEFAULT_CONFIG.commands, ...savedConfig.commands },
     automod: { ...DEFAULT_CONFIG.automod, ...savedConfig.automod },
-    lfg: { ...DEFAULT_CONFIG.lfg, ...savedConfig.lfg },
+    lfg: mergeLfg(savedConfig.lfg),
   },
   warnings: read('warnings', {}), // { guildId: { userId: [{ id, reason, mod, time }] } }
   saveWarnings() {
@@ -90,8 +146,15 @@ const store = {
   saveLfg() {
     write('lfg', this.lfg);
   },
+  lfgCleanup: read('lfg-cleanup', {}), // { messageId: { messageId, postChannel, deleteAt } }
+  saveLfgCleanup() {
+    write('lfg-cleanup', this.lfgCleanup);
+  },
+  defaults: DEFAULT_CONFIG,
+  mergeLfg,
 
   saveConfig(patch) {
+    if (patch.lfg) patch = { ...patch, lfg: mergeLfg(patch.lfg) };
     this.config = { ...this.config, ...patch };
     write('config', this.config);
     return this.config;

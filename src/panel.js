@@ -6,6 +6,7 @@ const path = require('path');
 const store = require('./store');
 const ai = require('./ai');
 const { ChannelType } = require('discord.js');
+const lfg = require('./lfg');
 
 function startPanel(client) {
   const app = express();
@@ -75,7 +76,7 @@ function startPanel(client) {
     if (req.session.user && req.session.user.id === client.ownerId) return next();
     if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'unauthorized' });
     return res.send(
-      page('Admin Panel', '<a class="btn" href="/login">Σύνδεση με Discord</a>')
+      page('Admin Panel', 'Μόνο ο owner του bot μπορεί να μπει.</p><a class="btn" href="/login">Σύνδεση με Discord</a><p style="margin:0">')
     );
   }
   app.use(requireOwner);
@@ -167,6 +168,46 @@ function startPanel(client) {
     res.json({ ok: true });
   });
 
+  // ---------- LFG ----------
+  async function ownerCard() {
+    const u = await client.users.fetch(client.ownerId).catch(() => null);
+    return { name: u?.displayName || u?.username || 'Host', avatar: u?.displayAvatarURL({ size: 256 }) || '' };
+  }
+  app.get('/api/lfg/defaults', (req, res) => res.json(store.defaults.lfg));
+  app.post('/api/lfg/preview', async (req, res) => {
+    try {
+      const state = lfg.STATES.includes(req.body.state) ? req.body.state : 'open';
+      res.json(lfg.preview(state, store.mergeLfg(req.body.lfg || store.config.lfg), await ownerCard()));
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.post('/api/lfg/test', async (req, res) => {
+    try {
+      const state = lfg.STATES.includes(req.body.state) ? req.body.state : 'open';
+      await lfg.sendTest(client, state, await ownerCard(), client.ownerId);
+      res.json({ ok: true });
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.get('/api/lfg/active', (req, res) => {
+    res.json(
+      Object.entries(store.lfg).map(([voiceId, p]) => {
+        const voice = client.channels.cache.get(voiceId);
+        return {
+          voice: voice?.name || p.voiceName,
+          guild: client.guilds.cache.get(p.guildId)?.name || '',
+          host: p.host?.name,
+          game: p.game?.name || '',
+          players: voice ? voice.members.filter((m) => !m.user.bot).size : 0,
+          size: p.size,
+          created: p.created,
+        };
+      })
+    );
+  });
+
   app.get('/api/logs', (req, res) => res.json(store.logs.slice(0, 200)));
   app.get('/api/stats', (req, res) => res.json({ ...store.stats, dailyLimit: store.config.dailyLimit, guilds: client.guilds.cache.size, ping: client.ws.ping }));
 
@@ -193,10 +234,18 @@ function escape(s) {
 function page(title, body) {
   return `<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><title>${title}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{display:grid;place-items:center;min-height:100vh;margin:0;font-family:system-ui,sans-serif;background:#0f1117;color:#e6e8ee}
-.box{background:#181b24;padding:40px;border-radius:14px;text-align:center;border:1px solid #262a36}
-.btn{display:inline-block;background:#5865f2;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600}a{color:#8ea1ff}</style>
-</head><body><div class="box"><h1>${title}</h1><p>${body}</p></div></body></html>`;
+<style>
+*{box-sizing:border-box}body{display:grid;place-items:center;min-height:100vh;margin:0;font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#e9ebf2;
+background:#0b0d13 radial-gradient(900px 500px at 80% -10%,rgba(124,108,255,.22),transparent 60%) fixed}
+.box{width:min(420px,92vw);background:rgba(255,255,255,.04);backdrop-filter:blur(14px);padding:44px 36px;border-radius:22px;text-align:center;
+border:1px solid rgba(255,255,255,.09);box-shadow:0 30px 80px rgba(0,0,0,.5);animation:in .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}}
+.logo{width:64px;height:64px;margin:0 auto 18px;border-radius:20px;display:grid;place-items:center;font-size:30px;background:linear-gradient(135deg,#7c6cff,#4fb3ff);box-shadow:0 12px 30px rgba(124,108,255,.4)}
+h1{margin:0 0 8px;font-size:22px}p{color:#8a90a6;margin:0 0 26px}
+.btn{display:inline-flex;align-items:center;gap:10px;background:#5865f2;color:#fff;padding:13px 24px;border-radius:12px;text-decoration:none;font-weight:600;
+box-shadow:0 10px 26px rgba(88,101,242,.4);transition:transform .2s,box-shadow .2s}.btn:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(88,101,242,.5)}
+a{color:#8ea1ff}
+</style></head><body><div class="box"><div class="logo">🤖</div><h1>${title}</h1><p>${body}</p></div></body></html>`;
 }
 
 module.exports = startPanel;
