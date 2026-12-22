@@ -70,9 +70,10 @@ function splitMessage(text, max = 1990) {
   return parts;
 }
 
-function allowed(userId, channelId) {
+function allowed(userId, channelId, guildId) {
   const c = store.config;
   if (!c.enabled) return 'Το bot είναι προσωρινά απενεργοποιημένο.';
+  if (guildId && !store.guild(guildId).aiEnabled) return 'Το AI είναι απενεργοποιημένο σε αυτόν τον server.';
   if (c.blockedUsers.includes(userId)) return 'Δεν έχεις πρόσβαση στο bot.';
   if (c.allowedChannels.length && !c.allowedChannels.includes(channelId))
     return 'Δεν απαντάω σε αυτό το κανάλι.';
@@ -126,6 +127,8 @@ client.once('clientReady', async () => {
   client.ownerId = process.env.OWNER_ID || app.owner?.ownerId || app.owner?.id;
   console.log(`👑 Owner ID: ${client.ownerId}`);
   for (const guild of client.guilds.cache.values()) await registerCommands(guild);
+  const migrated = store.migrateLegacy([...client.guilds.cache.values()]);
+  if (migrated) console.log(`🔁 Οι ρυθμίσεις LFG / moderation μεταφέρθηκαν στον server: ${migrated.name}`);
   console.log(`📋 Commands καταχωρήθηκαν σε ${client.guilds.cache.size} server(s)`);
   lfg.resume(client);
 });
@@ -143,7 +146,9 @@ client.on('messageCreate', async (message) => {
   if (await mod.automod(message)) return;
   if (!message.mentions.users.has(client.user.id)) return;
 
-  const blocked = allowed(message.author.id, message.channelId);
+  // Το AI είναι κλειστό σε αυτόν τον server: μόνο εντολές moderation με tag (αν είναι ενεργές), αλλιώς σιωπή
+  const aiOff = message.guildId && !store.guild(message.guildId).aiEnabled;
+  const blocked = aiOff ? null : allowed(message.author.id, message.channelId);
   if (blocked) return message.reply(blocked).catch(() => {});
 
   // Αντικαθιστά τα <@id> με ονόματα για να καταλαβαίνει το AI
@@ -153,7 +158,7 @@ client.on('messageCreate', async (message) => {
     question = question.replace(re, u.id === client.user.id ? '' : `@${u.displayName || u.username}`);
   }
   question = question.trim();
-  if (!question) return message.reply('Ναι; Ρώτα με ό,τι θέλεις 🙂');
+  if (!question) return aiOff ? undefined : message.reply('Ναι; Ρώτα με ό,τι θέλεις 🙂');
 
   // Εντολή moderation από admin/moderator; ("κάνε kick τον @Νίκο")
   try {
@@ -162,6 +167,7 @@ client.on('messageCreate', async (message) => {
     console.error('[ai-mod]', e);
     return message.reply('⚠️ Δεν μπόρεσα να εκτελέσω την εντολή. Δοκίμασε ξανά ή χρησιμοποίησε τα slash commands.').catch(() => {});
   }
+  if (aiOff) return;
 
   // Αν κάνει reply σε μήνυμα, δώσε και αυτό ως context
   if (message.reference?.messageId) {
@@ -245,7 +251,7 @@ client.on('interactionCreate', async (i) => {
   }
 
   // ask / character / build -> AI
-  const blocked = allowed(i.user.id, i.channelId);
+  const blocked = allowed(i.user.id, i.channelId, i.guildId);
   if (blocked) return i.reply({ content: blocked, flags: MessageFlags.Ephemeral });
 
   let question;

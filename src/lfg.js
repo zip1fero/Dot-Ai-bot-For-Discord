@@ -17,12 +17,12 @@ const busy = new Map(); // voiceChannelId -> Promise (για να μη γίνο�
 const lastPing = new Map(); // userId -> χρόνος τελευταίου ping ρόλου
 const deleteTimers = new Map(); // messageId -> timeout
 
-const cfg = () => store.config.lfg;
+const cfg = (guildId) => store.guild(guildId).lfg; // ρυθμίσεις LFG του server
 const STATES = ['open', 'last', 'full', 'closed'];
 
 // Ρυθμίσεις ανά κατηγορία (θέσεις, ρόλος ping), με fallback στις γενικές
 function settingsFor(voice) {
-  const c = cfg();
+  const c = cfg(voice.guild.id);
   const cat = (voice?.parentId && c.categorySettings?.[voice.parentId]) || {};
   return {
     size: voice?.userLimit || Number(cat.squadSize) || c.squadSize || 4,
@@ -32,9 +32,9 @@ function settingsFor(voice) {
 
 // Είναι αυτό το voice κανάλι ένα από αυτά που παρακολουθούμε;
 function isWatched(channel) {
-  const c = cfg();
-  if (!c.enabled || !c.postChannel || !channel) return false;
-  if (channel.type !== ChannelType.GuildVoice) return false;
+  if (!channel?.guild || channel.type !== ChannelType.GuildVoice) return false;
+  const c = cfg(channel.guild.id);
+  if (!c.enabled || !c.postChannel) return false;
   if (c.excludedChannels.includes(channel.id)) return false;
   if (c.categories.includes(channel.parentId)) return true;
   return c.voiceChannels.includes(channel.id);
@@ -55,7 +55,7 @@ function gameOf(member) {
 
 // Όταν δεν φαίνεται τι παίζει κανείς
 function fallbackGame(voice) {
-  const c = cfg();
+  const c = cfg(voice.guild.id);
   if (c.fallbackGame === 'channel' && voice?.name) return { name: voice.name, details: '', image: null, fallback: true };
   if (c.fallbackGame === 'text' && c.fallbackText) return { name: c.fallbackText, details: '', image: null, fallback: true };
   return null;
@@ -94,7 +94,7 @@ function fill(template, vars, { mentionChannel = false } = {}) {
  * @param {string} [s.footerNote] έξτρα κείμενο στο footer (π.χ. "Δοκιμαστική κάρτα")
  * @param {object} [c] ρυθμίσεις LFG (προεπιλογή: οι αποθηκευμένες)
  */
-function buildCard({ host, game, voice, players, size, closed = false, footerNote = '' }, c = cfg()) {
+function buildCard({ host, game, voice, players, size, closed = false, footerNote = '' }, c = cfg(voice.guildId)) {
   const n = players.length;
   const full = n >= size;
   const state = closed ? 'closed' : full ? 'full' : size - n === 1 && size > 2 ? 'last' : 'open';
@@ -196,7 +196,8 @@ async function close(client, voiceId, voiceInfo) {
   const msg = await fetchPost(client, post);
   if (!msg) return;
 
-  const mode = cfg().onClose || 'keep';
+  const c = cfg(post.guildId);
+  const mode = c.onClose || 'keep';
   if (mode === 'delete') return msg.delete().catch(() => {});
 
   await msg
@@ -216,7 +217,7 @@ async function close(client, voiceId, voiceInfo) {
     const item = {
       messageId: post.messageId,
       postChannel: post.postChannel,
-      deleteAt: new Date(Date.now() + (Number(cfg().closeDeleteMinutes) || 5) * 60_000).toISOString(),
+      deleteAt: new Date(Date.now() + (Number(c.closeDeleteMinutes) || 5) * 60_000).toISOString(),
     };
     store.lfgCleanup[item.messageId] = item;
     store.saveLfgCleanup();
@@ -255,8 +256,11 @@ async function refresh(client, voiceId) {
     delete store.lfg[voiceId]; // κάποιος έσβησε το μήνυμα: στέλνουμε καινούριο
   }
 
-  const target = await client.channels.fetch(cfg().postChannel).catch(() => null);
-  if (!target?.isTextBased()) return console.warn('[lfg] Το κανάλι αποστολής δεν βρέθηκε ή δεν είναι κειμένου.');
+  const c = cfg(voice.guild.id);
+  const target = await client.channels.fetch(c.postChannel).catch(() => null);
+  // Ασφάλεια: η κάρτα πάει μόνο σε κανάλι του ίδιου server
+  if (!target?.isTextBased() || target.guildId !== voice.guild.id)
+    return console.warn(`[lfg] ${voice.guild.name}: το κανάλι για τις κάρτες δεν βρέθηκε σε αυτόν τον server.`);
 
   // Host: όποιος ήταν host πριν (αν είναι ακόμα μέσα), αλλιώς ο πρώτος της λίστας
   const hostMember = players.find((m) => m.id === post?.hostId) || players[0];
@@ -264,7 +268,7 @@ async function refresh(client, voiceId) {
   const host = memberCard(hostMember);
 
   // Ping με cooldown ανά χρήστη
-  const cooldown = (Number(cfg().pingCooldown) || 0) * 60_000;
+  const cooldown = (Number(c.pingCooldown) || 0) * 60_000;
   const canPing = pingRole && Date.now() - (lastPing.get(hostMember.id) || 0) >= cooldown;
   if (canPing) lastPing.set(hostMember.id, Date.now());
 
@@ -296,7 +300,9 @@ async function refresh(client, voiceId) {
 // Για νέα κάρτα περιμένει όσο λέει η ρύθμιση "καθυστέρηση", για να μη βγαίνουν κάρτες από όσους μπαινοβγαίνουν.
 function schedule(client, voiceId) {
   const isNew = !store.lfg[voiceId];
-  const delay = isNew ? Math.max(DEBOUNCE_MS, (Number(cfg().joinDelay) || 0) * 1000) : DEBOUNCE_MS;
+  const guildId = client.channels.cache.get(voiceId)?.guild?.id || store.lfg[voiceId]?.guildId;
+  const joinDelay = isNew && guildId ? Number(cfg(guildId).joinDelay) || 0 : 0;
+  const delay = Math.max(DEBOUNCE_MS, joinDelay * 1000);
   clearTimeout(timers.get(voiceId));
   timers.set(
     voiceId,
@@ -367,10 +373,10 @@ function preview(state, settings, host) {
 }
 
 // Στέλνει δοκιμαστική κάρτα στο κανάλι των καρτών. Ως "παίκτες" μπαίνει ο owner, για να μη φαίνεται @unknown.
-async function sendTest(client, state, host, ownerId) {
-  const c = cfg();
+async function sendTest(client, guildId, state, host, ownerId) {
+  const c = cfg(guildId);
   const target = await client.channels.fetch(c.postChannel).catch(() => null);
-  if (!target?.isTextBased()) throw new Error('Διάλεξε πρώτα κανάλι για τις κάρτες και πάτα Αποθήκευση.');
+  if (!target?.isTextBased() || target.guildId !== guildId) throw new Error('Διάλεξε πρώτα κανάλι για τις κάρτες και πάτα Αποθήκευση.');
   const voice = { id: target.id, guildId: target.guildId, name: target.name };
   const { embeds, components } = sampleCard(state, c, host, { voice, playerId: ownerId });
   embeds[0].setFooter({ text: '🧪 Δοκιμαστική κάρτα από το admin panel' });

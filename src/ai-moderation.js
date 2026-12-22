@@ -219,7 +219,7 @@ const describe = (c, names) => {
 
 // Κύρια ροή: επιστρέφει true αν το μήνυμα χειρίστηκε ως εντολή moderation
 async function handle(message, cleanText) {
-  if (!store.config.aiModeration || !isModRequest(message)) return false;
+  if (!message.guild || !store.guild(message.guild.id).aiModeration || !isModRequest(message)) return false;
 
   // Επιτρεπτοί στόχοι: mentions, ο συντάκτης του μηνύματος στο οποίο κάνει reply, IDs στο κείμενο
   const people = new Map();
@@ -252,7 +252,7 @@ async function handle(message, cleanText) {
   const calls10 = calls.slice(0, 10);
 
   // Επιβεβαίωση για kick/ban
-  if (store.config.confirmDangerous && calls10.some((c) => DANGEROUS.has(c.name))) {
+  if (store.guild(message.guild.id).confirmDangerous && calls10.some((c) => DANGEROUS.has(c.name))) {
     const row = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId('yes').setLabel('Ναι, κάν\' το').setStyle(ButtonStyle.Danger),
       new ButtonBuilder().setCustomId('no').setLabel('Άκυρο').setStyle(ButtonStyle.Secondary)

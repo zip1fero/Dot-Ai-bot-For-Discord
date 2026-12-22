@@ -91,11 +91,16 @@ function startPanel(client) {
     const allowedKeys = [
       'enabled', 'model', 'language', 'personality', 'webSearch', 'historyLength',
       'dailyLimit', 'allowedChannels', 'blockedUsers', 'commands', 'xpTracking', 'mee6Lookup',
-      'modLogChannel', 'automod', 'aiModeration', 'confirmDangerous', 'lfg',
     ];
     const patch = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowedKeys.includes(k)));
     res.json(store.saveConfig(patch));
   });
+
+  // ---------- Ρυθμίσεις ανά server ----------
+  const knownGuild = (req, res, next) =>
+    client.guilds.cache.has(req.params.guild) ? next() : res.status(404).json({ error: 'Το bot δεν είναι σε αυτόν τον server.' });
+  app.get('/api/guild/:guild/config', knownGuild, (req, res) => res.json(store.guild(req.params.guild)));
+  app.post('/api/guild/:guild/config', knownGuild, (req, res) => res.json(store.saveGuild(req.params.guild, req.body)));
 
   app.get('/api/models', async (req, res) => {
     try {
@@ -110,6 +115,8 @@ function startPanel(client) {
       client.guilds.cache.map((g) => ({
         id: g.id,
         name: g.name,
+        icon: g.iconURL({ size: 64 }) || '',
+        members: g.memberCount,
         channels: g.channels.cache
           .filter((c) => c.isTextBased() && !c.isThread() && !c.isVoiceBased())
           .sort((a, b) => a.rawPosition - b.rawPosition)
@@ -177,15 +184,15 @@ function startPanel(client) {
   app.post('/api/lfg/preview', async (req, res) => {
     try {
       const state = lfg.STATES.includes(req.body.state) ? req.body.state : 'open';
-      res.json(lfg.preview(state, store.mergeLfg(req.body.lfg || store.config.lfg), await ownerCard()));
+      res.json(lfg.preview(state, store.mergeLfg(req.body.lfg || {}), await ownerCard()));
     } catch (e) {
       res.status(400).json({ error: e.message });
     }
   });
-  app.post('/api/lfg/test', async (req, res) => {
+  app.post('/api/guild/:guild/lfg/test', knownGuild, async (req, res) => {
     try {
       const state = lfg.STATES.includes(req.body.state) ? req.body.state : 'open';
-      await lfg.sendTest(client, state, await ownerCard(), client.ownerId);
+      await lfg.sendTest(client, req.params.guild, state, await ownerCard(), client.ownerId);
       res.json({ ok: true });
     } catch (e) {
       res.status(400).json({ error: e.message });
@@ -198,6 +205,7 @@ function startPanel(client) {
         return {
           voice: voice?.name || p.voiceName,
           guild: client.guilds.cache.get(p.guildId)?.name || '',
+          guildId: p.guildId,
           host: p.host?.name,
           game: p.game?.name || '',
           players: voice ? voice.members.filter((m) => !m.user.bot).size : 0,

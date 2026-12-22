@@ -22,7 +22,8 @@ const DEFAULT_CONFIG = {
   commands: { ask: true, character: true, build: true, xp: true, reset: true, help: true },
   xpTracking: true,
   mee6Lookup: true,
-  // ---- Moderation ----
+  // ---- Ανά server (βλ. GUILD_KEYS): προεπιλογές για κάθε server ----
+  aiEnabled: true, // AI απαντήσεις σε αυτόν τον server
   aiModeration: true, // οι moderators μπορούν να δίνουν εντολές με tag ("κάνε kick τον @Χ")
   confirmDangerous: true, // κουμπί επιβεβαίωσης πριν από kick/ban
   modLogChannel: '', // κανάλι όπου γράφονται όλες οι ενέργειες moderation
@@ -126,13 +127,57 @@ function mergeLfg(saved = {}) {
   };
 }
 
+// Ρυθμίσεις που είναι ξεχωριστές για κάθε server
+const GUILD_KEYS = ['aiEnabled', 'aiModeration', 'confirmDangerous', 'modLogChannel', 'automod', 'lfg'];
+
+function mergeGuild(saved = {}) {
+  const d = DEFAULT_CONFIG;
+  return {
+    aiEnabled: saved.aiEnabled ?? d.aiEnabled,
+    aiModeration: saved.aiModeration ?? d.aiModeration,
+    confirmDangerous: saved.confirmDangerous ?? d.confirmDangerous,
+    modLogChannel: saved.modLogChannel ?? d.modLogChannel,
+    automod: { ...d.automod, ...saved.automod },
+    lfg: mergeLfg(saved.lfg),
+  };
+}
+
+// Παλιές ρυθμίσεις (πριν γίνουν ανά server): περνάνε στον server όπου ανήκουν, στο πρώτο ξεκίνημα
+const legacy = savedConfig.guilds
+  ? null
+  : GUILD_KEYS.some((k) => k in savedConfig)
+    ? Object.fromEntries(GUILD_KEYS.filter((k) => k in savedConfig).map((k) => [k, savedConfig[k]]))
+    : null;
+
+const globalConfig = { ...DEFAULT_CONFIG, ...savedConfig, commands: { ...DEFAULT_CONFIG.commands, ...savedConfig.commands } };
+for (const k of GUILD_KEYS) delete globalConfig[k];
+globalConfig.guilds = savedConfig.guilds || {};
+
 const store = {
-  config: {
-    ...DEFAULT_CONFIG,
-    ...savedConfig,
-    commands: { ...DEFAULT_CONFIG.commands, ...savedConfig.commands },
-    automod: { ...DEFAULT_CONFIG.automod, ...savedConfig.automod },
-    lfg: mergeLfg(savedConfig.lfg),
+  config: globalConfig,
+  legacy,
+  GUILD_KEYS,
+  // Οι ρυθμίσεις ενός server (με προεπιλογές για ό,τι δεν έχει οριστεί)
+  guild(guildId) {
+    return mergeGuild(this.config.guilds[guildId]);
+  },
+  saveGuild(guildId, patch) {
+    const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => GUILD_KEYS.includes(k)));
+    const merged = mergeGuild({ ...this.guild(guildId), ...clean });
+    this.config.guilds = { ...this.config.guilds, [guildId]: merged };
+    write('config', this.config);
+    return merged;
+  },
+  // Καλείται όταν συνδεθεί το bot: βάζει τις παλιές ρυθμίσεις στον σωστό server
+  migrateLegacy(guilds) {
+    if (!this.legacy) return null;
+    const l = this.legacy;
+    const ids = [l.lfg?.postChannel, l.modLogChannel, ...(l.lfg?.categories || []), ...(l.lfg?.voiceChannels || [])].filter(Boolean);
+    const target = guilds.find((g) => ids.some((id) => g.channels.cache.has(id))) || (guilds.length === 1 ? guilds[0] : null);
+    if (!target) return null;
+    this.saveGuild(target.id, l);
+    this.legacy = null;
+    return target;
   },
   warnings: read('warnings', {}), // { guildId: { userId: [{ id, reason, mod, time }] } }
   saveWarnings() {
@@ -152,9 +197,10 @@ const store = {
   },
   defaults: DEFAULT_CONFIG,
   mergeLfg,
+  mergeGuild,
 
   saveConfig(patch) {
-    if (patch.lfg) patch = { ...patch, lfg: mergeLfg(patch.lfg) };
+    patch = Object.fromEntries(Object.entries(patch).filter(([k]) => !GUILD_KEYS.includes(k) && k !== 'guilds'));
     this.config = { ...this.config, ...patch };
     write('config', this.config);
     return this.config;

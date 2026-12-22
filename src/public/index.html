@@ -36,6 +36,25 @@
   .brand small { color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(47,191,113,.18); }
   .dot.off { background: var(--bad); box-shadow: 0 0 0 3px rgba(240,68,97,.18); }
+  .srv { position: relative; margin: 0 4px 6px; }
+  .srv-btn { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 13px; border: 1px solid var(--line2);
+    background: rgba(255,255,255,.04); color: var(--text); font: inherit; cursor: pointer; text-align: left; transition: background .2s, border-color .2s; }
+  .srv-btn:hover { background: rgba(255,255,255,.07); border-color: rgba(124,108,255,.5); }
+  .srv-btn .gi, .srv-item .gi { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 12px;
+    background: linear-gradient(135deg, #3a3f5c, #2a2e44); overflow: hidden; }
+  .srv-btn .gi img, .srv-item .gi img { width: 100%; height: 100%; object-fit: cover; }
+  .srv-btn .t { flex: 1; min-width: 0; } .srv-btn .t small { display: block; color: var(--dim); font-size: 11px; }
+  .srv-btn .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+  .srv-btn .chev { color: var(--muted); transition: transform .3s var(--ease); } .srv.open .chev { transform: rotate(180deg); }
+  .srv-list { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; padding: 6px; border-radius: 14px; background: #161a26; border: 1px solid var(--line2);
+    box-shadow: 0 18px 40px rgba(0,0,0,.5); opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none; transition: all .25s var(--ease); max-height: 60vh; overflow: auto; }
+  .srv.open .srv-list { opacity: 1; transform: none; pointer-events: auto; }
+  .srv-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+  .srv-item:hover { background: rgba(255,255,255,.06); } .srv-item.on { background: rgba(124,108,255,.18); }
+  .srv-item small { color: var(--dim); display: block; font-size: 11px; }
+  .srvpill { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 4px 10px 4px 4px; border-radius: 99px; background: rgba(124,108,255,.14); border: 1px solid rgba(124,108,255,.35); font-size: 12.5px; color: #d6d1ff; }
+  .srvpill .gi { width: 20px; height: 20px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 9px; font-weight: 700; background: #3a3f5c; }
+  .srvpill .gi img { width: 100%; height: 100%; object-fit: cover; }
   .navlabel { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); padding: 14px 12px 6px; }
   nav button {
     position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 12px;
@@ -244,6 +263,10 @@
       <img id="botAvatar" alt="">
       <div><b id="botName">Bot</b><small><span class="dot" id="statusDot"></span><span id="statusTxt">Online</span></small></div>
     </div>
+    <div class="srv" id="srv">
+      <button class="srv-btn" type="button" onclick="toggleSrv()"><span class="gi" id="srvIcon"></span><span class="t"><small>Server</small><b id="srvName">—</b></span><span class="chev">▾</span></button>
+      <div class="srv-list" id="srvList"></div>
+    </div>
     <nav id="nav">
       <div class="navlabel">Γενικά</div>
       <button data-tab="dash" class="active"><span class="ico">📊</span>Επισκόπηση</button>
@@ -267,7 +290,7 @@
   <main>
     <!-- ================= Επισκόπηση ================= -->
     <section id="dash" class="active">
-      <div class="pagehead"><h1>Καλώς ήρθες 👋</h1><p>Μια ματιά στο τι κάνει το bot σήμερα.</p></div>
+      <div class="pagehead"><h1>Καλώς ήρθες 👋</h1><p>Μια ματιά στο τι κάνει το bot σήμερα.</p><div class="srvpill" data-pill></div></div>
       <div class="stats" id="stats"></div>
       <div class="grid2">
         <div class="card">
@@ -283,9 +306,10 @@
 
     <!-- ================= Ρυθμίσεις AI ================= -->
     <section id="general" data-save="saveGeneral" data-load="loadGeneral">
-      <div class="pagehead"><h1>Ρυθμίσεις AI</h1><p>Πώς σκέφτεται και πώς μιλάει το bot.</p></div>
+      <div class="pagehead"><h1>Ρυθμίσεις AI</h1><p>Πώς σκέφτεται και πώς μιλάει το bot.</p><div class="srvpill" data-pill></div></div>
       <div class="card">
-        <label class="switch"><input type="checkbox" id="enabled"><span class="track"></span><span class="txt"><b>Το AI είναι ενεργό</b><small>Απαντάει όταν το κάνουν tag ή με τα /ask, /character, /build.</small></span></label>
+        <label class="switch"><input type="checkbox" id="aiEnabled"><span class="track"></span><span class="txt"><b>AI σε αυτόν τον server</b><small>Απαντάει όταν το κάνουν tag ή με τα /ask, /character, /build. Αν το κλείσεις, οι εντολές moderation με tag συνεχίζουν να δουλεύουν.</small></span></label>
+        <label class="switch"><input type="checkbox" id="enabled"><span class="track"></span><span class="txt"><b>AI σε όλους τους servers</b><small>Γενικός διακόπτης. Κλειστό = το AI σταματάει παντού.</small></span></label>
         <label class="switch"><input type="checkbox" id="webSearch"><span class="track"></span><span class="txt"><b>Αναζήτηση Google</b><small>Φρέσκες πληροφορίες για patches και meta.</small></span></label>
       </div>
       <div class="card">
@@ -301,14 +325,14 @@
 
     <!-- ================= Κανάλια ================= -->
     <section id="channels" data-save="saveChannels" data-load="loadChannels">
-      <div class="pagehead"><h1>Κανάλια & χρήστες</h1><p>Πού απαντάει το AI και ποιους αγνοεί. Αν δεν επιλέξεις κανάλι, απαντάει παντού.</p></div>
+      <div class="pagehead"><h1>Κανάλια & χρήστες</h1><p>Πού απαντάει το AI και ποιους αγνοεί. Αν δεν επιλέξεις κανάλι, απαντάει παντού.</p><div class="srvpill" data-pill></div></div>
       <div class="card">
-        <h3>💬 Κανάλια όπου απαντάει</h3><p class="sub">Πάτα για να επιλέξεις.</p>
+        <h3>💬 Κανάλια όπου απαντάει</h3><p class="sub">Πάτα για να επιλέξεις. Αν δεν επιλέξεις κανένα σε κανέναν server, απαντάει παντού.</p>
         <input type="text" class="search" placeholder="🔎 Αναζήτηση καναλιού..." oninput="filterChips('chanList', this.value)">
         <div id="chanList"></div>
       </div>
       <div class="card">
-        <h3>🚫 Μπλοκαρισμένοι χρήστες</h3><p class="sub">Ένα Discord User ID ανά γραμμή.</p>
+        <h3>🚫 Μπλοκαρισμένοι χρήστες</h3><p class="sub">Ένα Discord User ID ανά γραμμή. Ισχύει σε όλους τους servers.</p>
         <textarea id="blockedUsers"></textarea>
       </div>
     </section>
@@ -321,7 +345,7 @@
 
     <!-- ================= LFG ================= -->
     <section id="lfg" data-save="saveLfg" data-load="loadLfg">
-      <div class="pagehead"><h1>LFG / Squad</h1><p>Όταν κάποιος μπαίνει σε temp voice, το bot στέλνει κάρτα «ψάχνει squad» και την ενημερώνει μόνο του όσο μπαίνουν και βγαίνουν άτομα.</p></div>
+      <div class="pagehead"><h1>LFG / Squad</h1><p>Όταν κάποιος μπαίνει σε temp voice, το bot στέλνει κάρτα «ψάχνει squad» και την ενημερώνει μόνο του όσο μπαίνουν και βγαίνουν άτομα.</p><div class="srvpill" data-pill></div></div>
       <div class="lfg-wrap">
         <div>
           <div class="seg tabs2" id="lfgTabs">
@@ -437,7 +461,7 @@
 
     <!-- ================= Moderation ================= -->
     <section id="moderation" data-save="saveModeration" data-load="loadModeration">
-      <div class="pagehead"><h1>Moderation</h1><p>Εντολές με tag, automod και προειδοποιήσεις.</p></div>
+      <div class="pagehead"><h1>Moderation</h1><p>Εντολές με tag, automod και προειδοποιήσεις.</p><div class="srvpill" data-pill></div></div>
       <div class="card">
         <h3>🗣️ Εντολές με tag</h3>
         <p class="sub">Οι moderators γράφουν π.χ. <i>«@Bot κάνε kick τον @Νίκο»</i>. Εκτελείται μόνο αν αυτός που το ζητάει έχει το δικαίωμα στο Discord, και μόνο σε χρήστες που αναφέρει.</p>
@@ -511,7 +535,9 @@ const $ = (id) => document.getElementById(id);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]);
 const clone = (o) => JSON.parse(JSON.stringify(o));
-let config = {}, guilds = [], me = {}, lfgDefaults = {};
+let config = {}, guilds = [], me = {}, lfgDefaults = {}, gid = '', gcfg = {};
+const G = () => guilds.find((g) => g.id === gid) || { channels: [], roles: [], categories: [], voiceChannels: [] };
+const gIcon = (g) => g?.icon ? `<img src="${esc(g.icon)}" alt="">` : esc((g?.name || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase());
 
 // ---------- API & UI helpers ----------
 async function api(path, opts = {}) {
@@ -527,6 +553,10 @@ function toast(msg, bad) {
   t.innerHTML = `<i>${bad ? '!' : '✓'}</i><span>${esc(msg)}</span>`;
   $('toasts').append(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 2600);
+}
+async function saveGuild(patch) {
+  try { gcfg = await api(`/api/guild/${gid}/config`, { method: 'POST', body: patch }); toast('Αποθηκεύτηκε · ' + G().name); setDirty(false); return true; }
+  catch (e) { toast(e.message, true); return false; }
 }
 async function save(patch) {
   try { config = await api('/api/config', { method: 'POST', body: patch }); toast('Αποθηκεύτηκε'); setDirty(false); return true; }
@@ -552,8 +582,35 @@ function seg(id, value, onChange, silent) {
 }
 const segVal = (id) => $$('button.on', $(id))[0]?.dataset.v;
 const options = (list, sel, prefix = '') => list.map((x) => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${prefix}${esc(x.name)}</option>`).join('');
-const byGuild = (key, sel, prefix, empty) => `<option value="">${empty}</option>` +
-  guilds.map((g) => `<optgroup label="${esc(g.name)}">${options(g[key] || [], sel, prefix)}</optgroup>`).join('');
+// Λίστα επιλογών μόνο από τον server που έχεις διαλέξει
+const byGuild = (key, sel, prefix, empty) => `<option value="">${empty}</option>` + options(G()[key] || [], sel, prefix);
+
+// ---------- Επιλογή server ----------
+function toggleSrv(force) { $('srv').classList.toggle('open', force); }
+document.addEventListener('click', (e) => { if (!e.target.closest('#srv')) toggleSrv(false); });
+function renderSrv() {
+  const g = G();
+  $('srvIcon').innerHTML = gIcon(g); $('srvName').textContent = g.name || 'Κανένας server';
+  $('srvList').innerHTML = guilds.map((x) => `<button type="button" class="srv-item ${x.id === gid ? 'on' : ''}" onclick="pickGuild('${x.id}')">
+    <span class="gi">${gIcon(x)}</span><span><b>${esc(x.name)}</b><small>${(x.members || 0).toLocaleString('el-GR')} μέλη</small></span></button>`).join('')
+    || '<div class="empty">Το bot δεν είναι σε κανέναν server.</div>';
+  $$('[data-pill]').forEach((p) => (p.innerHTML = `<span class="gi">${gIcon(g)}</span>Ρυθμίσεις για: <b>${esc(g.name || '—')}</b>`));
+}
+async function pickGuild(id) {
+  toggleSrv(false);
+  if (id === gid) return;
+  if (dirty) return toast('Αποθήκευσε ή αναίρεσε πρώτα τις αλλαγές', true);
+  gid = id; try { localStorage.setItem('panelGuild', id); } catch {}
+  await loadGuild();
+  toast('Server: ' + G().name);
+}
+async function loadGuild() {
+  if (!gid) return;
+  gcfg = await api(`/api/guild/${gid}/config`);
+  renderSrv();
+  loadGeneral(); loadChannels(); loadModeration(); loadLfg(); loadDash();
+  if (current === 'moderation') loadWarnings();
+}
 
 // ---------- Πλοήγηση & αλλαγές που δεν αποθηκεύτηκαν ----------
 let current = 'dash', dirty = false;
@@ -591,19 +648,20 @@ async function loadDash() {
   ];
   $('stats').innerHTML = items.map(([i, k, v, extra = '']) => `<div class="stat"><div class="ico">${i}</div><span>${k}</span><b>${v}</b>${extra}</div>`).join('');
   loadActive();
-  $('quick').innerHTML = sw('qEnabled', 'AI ενεργό') + sw('qLfg', 'LFG κάρτες') + sw('qAutomod', 'Automod') + sw('qAiMod', 'Moderation με tag');
-  $('qEnabled').checked = config.enabled; $('qLfg').checked = config.lfg.enabled; $('qAutomod').checked = config.automod.enabled; $('qAiMod').checked = config.aiModeration;
-  $('qEnabled').onchange = (e) => quick({ enabled: e.target.checked });
-  $('qLfg').onchange = (e) => quick({ lfg: { ...config.lfg, enabled: e.target.checked } });
-  $('qAutomod').onchange = (e) => quick({ automod: { ...config.automod, enabled: e.target.checked } });
+  if (!gid) { $('quick').innerHTML = '<div class="empty">Πρόσθεσε το bot σε έναν server για να το ρυθμίσεις.</div>'; return; }
+  $('quick').innerHTML = sw('qEnabled', 'AI σε αυτόν τον server') + sw('qLfg', 'LFG κάρτες') + sw('qAutomod', 'Automod') + sw('qAiMod', 'Moderation με tag');
+  $('qEnabled').checked = gcfg.aiEnabled; $('qLfg').checked = gcfg.lfg.enabled; $('qAutomod').checked = gcfg.automod.enabled; $('qAiMod').checked = gcfg.aiModeration;
+  $('qEnabled').onchange = (e) => quick({ aiEnabled: e.target.checked });
+  $('qLfg').onchange = (e) => quick({ lfg: { ...gcfg.lfg, enabled: e.target.checked } });
+  $('qAutomod').onchange = (e) => quick({ automod: { ...gcfg.automod, enabled: e.target.checked } });
   $('qAiMod').onchange = (e) => quick({ aiModeration: e.target.checked });
 }
 async function quick(patch) {
-  if (patch.lfg?.enabled && !config.lfg.postChannel) { toast('Ρύθμισε πρώτα το LFG (κανάλι καρτών)', true); $('qLfg').checked = false; return; }
-  await save(patch); updateStatus(); loadGeneral(); loadLfg(); loadModeration();
+  if (patch.lfg?.enabled && !gcfg.lfg.postChannel) { toast('Ρύθμισε πρώτα το LFG σε αυτόν τον server (κανάλι καρτών)', true); $('qLfg').checked = false; return; }
+  await saveGuild(patch); loadGeneral(); loadLfg(); loadModeration();
 }
 async function loadActive() {
-  const list = await api('/api/lfg/active');
+  const list = (await api('/api/lfg/active')).filter((q) => q.guildId === gid);
   const b = $('lfgBadge'); b.hidden = !list.length; b.textContent = list.length;
   $('activeSquads').innerHTML = list.map((q) => `<div class="sq"><div style="font-size:20px">🎮</div><div class="grow"><b>${esc(q.host)}</b> <small>· ${esc(q.game || 'χωρίς παιχνίδι')}</small><br>
     <small>🔊 ${esc(q.voice)}</small></div><span class="pill ${q.players >= q.size ? 'warn' : 'ok'}">${q.players}/${q.size}</span></div>`).join('')
@@ -618,6 +676,7 @@ function updateStatus() {
 async function loadGeneral() {
   for (const k of ['language', 'personality', 'dailyLimit', 'historyLength']) $(k).value = config[k];
   for (const k of ['enabled', 'webSearch']) $(k).checked = config[k];
+  $('aiEnabled').checked = gcfg.aiEnabled !== false;
   $('model').innerHTML = `<option>${esc(config.model)}</option>`;
   try {
     const models = await api('/api/models');
@@ -625,6 +684,7 @@ async function loadGeneral() {
   } catch { /* κρατάμε το τρέχον */ }
 }
 async function saveGeneral() {
+  if ($('aiEnabled').checked !== (gcfg.aiEnabled !== false)) await saveGuild({ aiEnabled: $('aiEnabled').checked });
   await save({
     enabled: $('enabled').checked, webSearch: $('webSearch').checked, model: $('model').value,
     language: $('language').value, personality: $('personality').value,
@@ -635,13 +695,13 @@ async function saveGeneral() {
 
 // ---------- Κανάλια ----------
 function loadChannels() {
-  $('chanList').innerHTML = guilds.map((g) => `<div class="chipgroup"><div class="lbl">${esc(g.name)}</div><div class="chips">` +
-    chips(g.channels.map((c) => ({ id: c.id, label: '#' + c.name })), config.allowedChannels, 'chan') + '</div></div>').join('')
-    || '<div class="empty">Το bot δεν είναι σε κανέναν server ακόμα.</div>';
+  $('chanList').innerHTML = `<div class="chips">${chips(G().channels.map((c) => ({ id: c.id, label: '#' + c.name })), config.allowedChannels, 'chan')}</div>`;
   $('blockedUsers').value = config.blockedUsers.join('\n');
 }
 function saveChannels() {
-  return save({ allowedChannels: chosen('chan'), blockedUsers: $('blockedUsers').value.split(/\s+/).filter(Boolean) });
+  const here = new Set(G().channels.map((c) => c.id));
+  const others = config.allowedChannels.filter((id) => !here.has(id));
+  return save({ allowedChannels: [...others, ...chosen('chan')], blockedUsers: $('blockedUsers').value.split(/\s+/).filter(Boolean) });
 }
 
 // ---------- Commands ----------
@@ -667,17 +727,17 @@ async function loadXpRows() {
 
 // ---------- Moderation ----------
 function loadModeration() {
-  const a = config.automod;
-  $('aiModeration').checked = config.aiModeration; $('confirmDangerous').checked = config.confirmDangerous;
+  const a = gcfg.automod;
+  $('aiModeration').checked = gcfg.aiModeration; $('confirmDangerous').checked = gcfg.confirmDangerous;
   $('amEnabled').checked = a.enabled; $('amInvites').checked = a.blockInvites; $('amLinks').checked = a.blockLinks;
   $('amWords').value = a.badWords.join('\n');
   $('amSpamCount').value = a.spamCount; $('amSpamSeconds').value = a.spamSeconds; $('amMentions').value = a.maxMentions;
   $('amThreshold').value = a.warnThreshold; $('amTimeout').value = a.timeoutMinutes;
-  $('modLogChannel').innerHTML = byGuild('channels', config.modLogChannel, '#', '— Κανένα —');
-  $('amRoles').innerHTML = chips(guilds.flatMap((g) => g.roles.map((r) => ({ id: r.id, label: '@' + r.name }))), a.exemptRoles, 'exRole');
+  $('modLogChannel').innerHTML = byGuild('channels', gcfg.modLogChannel, '#', '— Κανένα —');
+  $('amRoles').innerHTML = chips(G().roles.map((r) => ({ id: r.id, label: '@' + r.name })), a.exemptRoles, 'exRole');
 }
 function saveModeration() {
-  return save({
+  return saveGuild({
     modLogChannel: $('modLogChannel').value,
     aiModeration: $('aiModeration').checked, confirmDangerous: $('confirmDangerous').checked,
     automod: {
@@ -690,7 +750,7 @@ function saveModeration() {
   });
 }
 async function loadWarnings() {
-  const list = await api('/api/warnings');
+  const list = (await api('/api/warnings')).filter((w) => w.guildId === gid);
   $('warnRows').innerHTML = list.map((w) => `<tr><td>${esc(w.guild)}</td><td><b>${esc(w.user)}</b></td><td>` +
     w.warnings.map((x) => `<div style="margin-bottom:6px">${esc(x.reason)} <span class="muted">— ${esc(x.mod)}, ${new Date(x.time).toLocaleDateString('el-GR')}</span>
       <button class="btn danger sm" onclick="delWarn('${w.guildId}','${w.userId}','${x.id}')">✕</button></div>`).join('') +
@@ -750,13 +810,13 @@ async function loadPresence() {
 
 function loadLfg() {
   loadPresence();
-  draft = clone(config.lfg);
+  draft = clone(gcfg.lfg);
   $('lfgEnabled').checked = draft.enabled;
   $('lfgSquadSize').value = draft.squadSize;
   $('lfgPostChannel').innerHTML = byGuild('channels', draft.postChannel, '#', '— Διάλεξε κανάλι —');
   $('lfgPingRole').innerHTML = byGuild('roles', draft.pingRole, '@', '— Χωρίς ping —');
-  const cats = guilds.flatMap((g) => (g.categories || []).map((c) => ({ id: c.id, label: c.name, html: '📁 ' + esc(c.name) })));
-  const voices = guilds.flatMap((g) => (g.voiceChannels || []).map((v) => ({ id: v.id, label: v.name, html: `🔊 ${esc(v.name)}${v.parent ? ` <small>${esc(v.parent)}</small>` : ''}` })));
+  const cats = (G().categories || []).map((c) => ({ id: c.id, label: c.name, html: '📁 ' + esc(c.name) }));
+  const voices = (G().voiceChannels || []).map((v) => ({ id: v.id, label: v.name, html: `🔊 ${esc(v.name)}${v.parent ? ` <small>${esc(v.parent)}</small>` : ''}` }));
   $('lfgCategories').innerHTML = chips(cats, draft.categories, 'lfgCat');
   $('lfgVoices').innerHTML = chips(voices, draft.voiceChannels, 'lfgVoice');
   $('lfgExcluded').innerHTML = chips(voices, draft.excludedChannels, 'lfgEx');
@@ -812,7 +872,7 @@ function resetTexts() { draft.texts[textState] = clone(lfgDefaults.texts[textSta
 // Ρυθμίσεις ανά κατηγορία: εμφανίζονται οι κατηγορίες που έχεις επιλέξει
 function renderCatSettings() {
   const sel = chosen('lfgCat');
-  const cats = guilds.flatMap((g) => (g.categories || []).map((c) => ({ ...c, guild: g })));
+  const cats = (G().categories || []).map((c) => ({ ...c, guild: G() }));
   $('catSettings').innerHTML = sel.length ? sel.map((id) => {
     const c = cats.find((x) => x.id === id); const s = draft.categorySettings?.[id] || {};
     return `<div class="catrow" data-cat="${id}"><div><b>📁 ${esc(c?.name || id)}</b><div class="hint">${esc(c?.guild?.name || '')}</div></div>
@@ -843,7 +903,7 @@ async function saveLfg() {
   if (lfg.enabled && !lfg.postChannel) return toast('Διάλεξε κανάλι για τις κάρτες', true);
   if (lfg.enabled && !lfg.categories.length && !lfg.voiceChannels.length) return toast('Διάλεξε κατηγορία ή voice κανάλι', true);
   if (lfg.imageSource === 'custom' && lfg.customImage && !/^https?:\/\//.test(lfg.customImage)) return toast('Το URL εικόνας πρέπει να ξεκινάει με https://', true);
-  if (await save({ lfg })) loadLfg();
+  if (await saveGuild({ lfg })) loadLfg();
 }
 ['lfgSquadSize', 'lfgCustomImage', 'lfgPingRole'].forEach((id) => $(id).addEventListener('input', () => renderPreview()));
 
@@ -889,7 +949,7 @@ function drawPreview({ embed: e, button: b }) {
 async function sendTest() {
   if (dirty) return toast('Αποθήκευσε πρώτα τις αλλαγές', true);
   const btn = $('testBtn'); btn.disabled = true;
-  try { await api('/api/lfg/test', { method: 'POST', body: { state: prevState } }); toast('Στάλθηκε δοκιμαστική κάρτα στο Discord'); }
+  try { await api(`/api/guild/${gid}/lfg/test`, { method: 'POST', body: { state: prevState } }); toast('Στάλθηκε δοκιμαστική κάρτα στο Discord'); }
   catch (e) { toast(e.message, true); }
   btn.disabled = false;
 }
@@ -901,8 +961,10 @@ async function sendTest() {
   $('me').textContent = me.username;
   [config, guilds, lfgDefaults] = await Promise.all([api('/api/config'), api('/api/guilds'), api('/api/lfg/defaults')]);
   updateStatus();
-  loadGeneral(); loadChannels(); loadCommands(); loadXpSettings(); loadModeration(); loadLfg();
-  loadDash();
+  let saved = ''; try { saved = localStorage.getItem('panelGuild') || ''; } catch {}
+  gid = guilds.some((g) => g.id === saved) ? saved : guilds[0]?.id || '';
+  loadCommands(); loadXpSettings();
+  if (gid) await loadGuild(); else { renderSrv(); loadGeneral(); }
   setInterval(() => current === 'dash' && loadActive(), 15000);
   const start = location.hash.slice(1);
   if (start && $(start)?.tagName === 'SECTION') go(start);

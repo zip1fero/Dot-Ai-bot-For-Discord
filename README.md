@@ -43,6 +43,7 @@ An AI assistant for gaming Discord servers, powered by **Google Gemini**. Mentio
 - [Natural-language moderation](#natural-language-moderation)
 - [LFG: squad finder for temp voice](#lfg-squad-finder-for-temp-voice)
 - [Admin panel](#admin-panel)
+- [Using the bot in more than one server](#using-the-bot-in-more-than-one-server)
 - [Configuration reference](#configuration-reference)
 - [How it works](#how-it-works)
 - [Project structure](#project-structure)
@@ -355,13 +356,35 @@ When you change something, a bar appears at the bottom with **Save** and **Undo*
 
 ---
 
+## Using the bot in more than one server
+
+One running bot can serve several servers, and you manage all of them from the same panel.
+
+1. Add the bot to the other server with the same invite link (OAuth2 → URL Generator, see [Setup](#1-create-the-discord-application)). As the owner of the bot you can add it to any server where you have **Manage Server**, even if the bot isn't public.
+2. Open the panel and pick the server from the **server picker** at the top of the sidebar.
+3. Everything you change on the per-server pages applies **only to that server**:
+
+| Per server | Shared by all servers |
+|---|---|
+| LFG / squad cards (all settings) | Gemini model, language, personality |
+| Automod, moderation by tag, kick/ban confirmation, mod log channel | Daily AI request limit |
+| AI on/off for that server | Slash commands on/off, blocked users |
+| Channels where the AI answers | XP settings, character notes |
+
+A new server starts with LFG **off** and the AI **on**. LFG cards are only ever posted to a channel of the same server.
+
+> When you first start this version, your existing LFG and moderation settings move automatically to the server they belong to.
+
+---
+
 ## Configuration reference
 
-The settings live in `data/config.json`, which the panel manages. Defaults:
+The settings live in `data/config.json`, which the panel manages. Shared settings are at the top level. Per-server settings (`aiEnabled`, `aiModeration`, `confirmDangerous`, `modLogChannel`, `automod`, `lfg`) live under `guilds.<server ID>`. Defaults:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` | AI replies on or off |
+| `enabled` | `true` | AI replies on or off in all servers (master switch) |
+| `aiEnabled` *(per server)* | `true` | AI replies on or off in one server |
 | `model` | `gemini-3.5-flash-lite` | Main Gemini model |
 | `language` | `Ελληνικά` (Greek) | Reply language, unless the user writes in another one |
 | `personality` | Friendly gaming assistant | System prompt |

@@ -52,7 +52,7 @@ const names = new Set(defs.map((d) => d.name));
 
 // ---------- Βοηθητικά ----------
 async function modLog(guild, { title, color = 0xed4245, user, mod, reason, extra }) {
-  const channel = guild.channels.cache.get(store.config.modLogChannel);
+  const channel = guild.channels.cache.get(store.guild(guild.id).modLogChannel);
   if (!channel) return;
   const embed = new EmbedBuilder().setTitle(title).setColor(color).setTimestamp();
   if (user) embed.addFields({ name: 'Χρήστης', value: `<@${user.id}> (${user.username || user.id})`, inline: true });
@@ -68,7 +68,7 @@ async function addWarning(guild, user, reason, modName) {
   store.saveWarnings();
   await modLog(guild, { title: `⚠️ Προειδοποίηση #${list.length}`, color: 0xfaa61a, user, mod: modName, reason });
 
-  const a = store.config.automod;
+  const a = store.guild(guild.id).automod;
   if (a.warnThreshold > 0 && list.length >= a.warnThreshold && list.length % a.warnThreshold === 0) {
     const member = await guild.members.fetch(user.id).catch(() => null);
     if (member?.moderatable) {
@@ -213,8 +213,9 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Επιστρέφει true αν το μήνυμα σβήστηκε
 async function automod(message) {
-  const a = store.config.automod;
-  if (!a.enabled || !message.guild || !message.member) return false;
+  if (!message.guild || !message.member) return false;
+  const a = store.guild(message.guild.id).automod;
+  if (!a.enabled) return false;
   // Οι moderators και οι εξαιρεμένοι ρόλοι δεν ελέγχονται
   if (message.member.permissions.has(P.ManageMessages)) return false;
   if (a.exemptRoles.some((r) => message.member.roles.cache.has(r))) return false;
