@@ -416,7 +416,7 @@
               <div class="field" id="closeMinField" style="margin-top:14px"><label>Σβήσιμο μετά από (λεπτά)</label><input type="number" id="lfgCloseMin" min="1" max="1440"></div>
             </div>
           </div>
-          <p class="hint">Για να φαίνεται το παιχνίδι, ενεργοποίησε το <b>Presence Intent</b> στο Discord Developer Portal → Bot και κάνε restart το bot.</p>
+          <div class="card" id="presenceBox"></div>
         </div>
 
         <div class="preview">
@@ -739,7 +739,17 @@ $$('#lfgTabs button').forEach((b) => (b.onclick = () => {
   $$('#lfg .pane').forEach((p) => p.classList.toggle('on', p.id === b.dataset.pane));
 }));
 
+async function loadPresence() {
+  const s = await api('/api/stats').catch(() => ({}));
+  $('presenceBox').innerHTML = s.presence
+    ? `<h3>✅ Το bot διαβάζει τι παίζουν τα μέλη</h3><p class="sub" style="margin:0">Στο {game} μπαίνει ακριβώς ό,τι γράφει το «Playing …» στο Discord, και η κάρτα ενημερώνεται μόλις κάποιος ξεκινήσει ή αλλάξει παιχνίδι.
+       Αν για κάποιον δεν φαίνεται, πρέπει να έχει ενεργό το <b>Activity Privacy → Share your detected activities</b> στις ρυθμίσεις του Discord.</p>`
+    : `<h3>⚠️ Το bot δεν διαβάζει τι παίζουν τα μέλη</h3><p class="sub" style="margin:0">Ενεργοποίησε το <b>Presence Intent</b> στο Discord Developer Portal → το app σου → Bot → Save Changes,
+       και μετά κλείσε και ξανάνοιξε το bot. Μέχρι τότε, στο {game} μπαίνει ό,τι έχεις ορίσει στο «Όταν δεν φαίνεται το παιχνίδι».</p>`;
+}
+
 function loadLfg() {
+  loadPresence();
   draft = clone(config.lfg);
   $('lfgEnabled').checked = draft.enabled;
   $('lfgSquadSize').value = draft.squadSize;

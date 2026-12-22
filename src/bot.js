@@ -135,6 +135,7 @@ client.on('guildCreate', registerCommands);
 // ---------- LFG: temp voice -> κάρτα "ψάχνει squad" ----------
 client.on('voiceStateUpdate', (oldState, newState) => lfg.onVoiceState(client, oldState, newState));
 client.on('channelDelete', (channel) => lfg.onChannelDelete(client, channel));
+client.on('presenceUpdate', (oldP, newP) => lfg.onPresence(client, oldP, newP));
 
 client.on('messageCreate', async (message) => {
   if (message.author.id === client.user.id) return;

@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const path = require('path');
 const store = require('./store');
 const ai = require('./ai');
-const { ChannelType } = require('discord.js');
+const { ChannelType, GatewayIntentBits } = require('discord.js');
 const lfg = require('./lfg');
 
 function startPanel(client) {
@@ -209,7 +209,15 @@ function startPanel(client) {
   });
 
   app.get('/api/logs', (req, res) => res.json(store.logs.slice(0, 200)));
-  app.get('/api/stats', (req, res) => res.json({ ...store.stats, dailyLimit: store.config.dailyLimit, guilds: client.guilds.cache.size, ping: client.ws.ping }));
+  app.get('/api/stats', (req, res) =>
+    res.json({
+      ...store.stats,
+      dailyLimit: store.config.dailyLimit,
+      guilds: client.guilds.cache.size,
+      ping: client.ws.ping,
+      presence: client.options.intents.has(GatewayIntentBits.GuildPresences),
+    })
+  );
 
   app.get('/api/xp', async (req, res) => {
     const out = [];

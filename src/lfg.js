@@ -239,8 +239,11 @@ async function refresh(client, voiceId) {
   const ids = players.map((m) => m.id);
 
   if (post) {
-    // Ο host μένει ίδιος. Το παιχνίδι συμπληρώνεται αν δεν το ξέραμε ακόμα.
-    if (!post.game || post.game.fallback) post.game = players.map(gameOf).find(Boolean) || post.game || fallbackGame(voice);
+    // Ο host μένει ίδιος. Το παιχνίδι είναι πάντα αυτό που γράφει τώρα το activity του host
+    // (ή κάποιου άλλου στο squad). Αν κανείς δεν παίζει, κρατάμε το τελευταίο πραγματικό.
+    const host = players.find((m) => m.id === post.hostId);
+    const live = gameOf(host) || players.map(gameOf).find(Boolean);
+    post.game = live || (post.game && !post.game.fallback ? post.game : fallbackGame(voice));
     post.size = size;
     post.voiceName = voice.name;
     const msg = await fetchPost(client, post);
@@ -319,6 +322,16 @@ function onVoiceState(client, oldState, newState) {
   }
 }
 
+// Όταν κάποιος στο voice ξεκινάει ή αλλάζει παιχνίδι, ενημερώνεται η κάρτα
+function onPresence(client, oldPresence, newPresence) {
+  const member = newPresence?.member;
+  const voiceId = member?.voice?.channelId;
+  if (!voiceId || !store.lfg[voiceId]) return;
+  const before = gameOf({ presence: oldPresence })?.name || '';
+  const after = gameOf(member)?.name || '';
+  if (before !== after) schedule(client, voiceId);
+}
+
 function onChannelDelete(client, channel) {
   if (store.lfg[channel.id]) close(client, channel.id, { id: channel.id, guildId: channel.guildId, name: channel.name });
 }
@@ -364,4 +377,4 @@ async function sendTest(client, state, host, ownerId) {
   await target.send({ embeds, components, allowedMentions: { parse: [] } });
 }
 
-module.exports = { onVoiceState, onChannelDelete, resume, buildCard, isWatched, preview, sendTest, STATES };
+module.exports = { onVoiceState, onPresence, onChannelDelete, resume, buildCard, isWatched, preview, sendTest, STATES };
